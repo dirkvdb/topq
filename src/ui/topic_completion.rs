@@ -162,7 +162,7 @@ mod tests {
     use super::level_completions;
     use crate::topics::{Message, TopicStore};
     use bytes::Bytes;
-    use chrono::Local;
+    use jiff::Timestamp;
     use std::time::Instant;
 
     fn store(paths: &[&str]) -> TopicStore {
@@ -174,7 +174,7 @@ mod tests {
                     payload: Bytes::from_static(b"value"),
                     qos: 0,
                     retained: false,
-                    received_at: Local::now(),
+                    received_at: Timestamp::now(),
                     properties: Default::default(),
                 },
                 Instant::now(),

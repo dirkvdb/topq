@@ -2,7 +2,6 @@
 
 use std::collections::{BTreeMap, VecDeque};
 
-use chrono::{DateTime, Local};
 use gpui_kit::component::{
     ActiveTheme, IconName, Sizable, StyledExt,
     button::{Button, ButtonVariants, Toggle},
@@ -21,6 +20,7 @@ use gpui_kit::{
     AnyElement, App, Bounds, Context, ElementId, Hsla, IntoElement, Pixels, Point, Render, TestSupportExt, TextAlign, Window, div, point,
     prelude::*, px, rems,
 };
+use jiff::{Timestamp, tz::TimeZone};
 use serde::de::{DeserializeOwned, IgnoredAny};
 use serde_json::Value;
 
@@ -42,8 +42,8 @@ pub(super) fn initial_height(window: &Window) -> Pixels {
     heading + plot + toolbar + spacing + px(2.)
 }
 
-fn time_label(time: &DateTime<impl chrono::TimeZone>) -> String {
-    time.with_timezone(&Local).format("%H:%M:%S").to_string()
+fn time_label(time: Timestamp) -> String {
+    TimeZone::system().to_datetime(time).strftime("%H:%M:%S").to_string()
 }
 
 fn axis_label(value: f64) -> String {
@@ -281,7 +281,7 @@ impl GroupPlot {
         let mut time = (f64::INFINITY, f64::NEG_INFINITY);
         let mut value = (f64::INFINITY, f64::NEG_INFINITY);
         for sample in self.series.iter().flat_map(|series| &series.samples) {
-            let t = sample.time.timestamp_millis() as f64;
+            let t = sample.time.as_millisecond() as f64;
             time = (time.0.min(t), time.1.max(t));
             value = (value.0.min(sample.value), value.1.max(sample.value));
         }
@@ -317,12 +317,12 @@ impl GroupPlot {
         value.0.abs().max(value.1.abs()).max(1.)
     }
 
-    fn nearest_samples(&self, time: DateTime<Local>) -> impl Iterator<Item = (&PlotSeries, &Sample)> {
+    fn nearest_samples(&self, time: Timestamp) -> impl Iterator<Item = (&PlotSeries, &Sample)> {
         self.series.iter().filter_map(move |series| {
             let sample = series
                 .samples
                 .iter()
-                .min_by_key(|sample| (sample.time.timestamp_millis() - time.timestamp_millis()).unsigned_abs())?;
+                .min_by_key(|sample| (sample.time.as_millisecond() - time.as_millisecond()).unsigned_abs())?;
             Some((series, sample))
         })
     }
@@ -338,7 +338,7 @@ impl GroupPlot {
             .enumerate()
             .min_by(|(_, a), (_, b)| {
                 let distance =
-                    |sample: &Sample| (x.tick(&(sample.time.timestamp_millis() as f64)).unwrap_or(left) - position.x.as_f32()).abs();
+                    |sample: &Sample| (x.tick(&(sample.time.as_millisecond() as f64)).unwrap_or(left) - position.x.as_f32()).abs();
                 distance(a).total_cmp(&distance(b))
             })
             .map(|(ix, sample)| (sample, ix))
@@ -386,7 +386,7 @@ impl Plot for GroupPlot {
         let labels = (0..3).map(|ix| {
             let ratio = f64::from(ix) / 2.;
             let t = time.0 * (1. - ratio) + time.1 * ratio;
-            let label = DateTime::from_timestamp_millis(t as i64).map_or_else(String::new, |time| time_label(&time));
+            let label = Timestamp::from_millisecond(t as i64).map_or_else(|_| String::new(), time_label);
             AxisText::new(label, px(x.tick(&t).unwrap_or(left) - left), cx.theme().muted_foreground)
                 .font_size(font)
                 .align(match ix {
@@ -428,7 +428,7 @@ impl Plot for GroupPlot {
                         .iter()
                         .filter_map(|sample| {
                             Some((
-                                x.tick(&(sample.time.timestamp_millis() as f64))?,
+                                x.tick(&(sample.time.as_millisecond() as f64))?,
                                 y.tick(&(sample.value / magnitude))?,
                             ))
                         })
@@ -475,14 +475,14 @@ impl Plot for GroupPlot {
             .nearest_samples(sample.time)
             .map(|(_, nearest)| {
                 Some(point(
-                    px(x.tick(&(nearest.time.timestamp_millis() as f64))?),
+                    px(x.tick(&(nearest.time.as_millisecond() as f64))?),
                     px(y.tick(&(nearest.value / magnitude))?),
                 ))
             })
             .collect::<Option<Vec<_>>>()?;
         Some(TooltipState::new(
             ix,
-            point(px(x.tick(&(sample.time.timestamp_millis() as f64))?), position.y),
+            point(px(x.tick(&(sample.time.as_millisecond() as f64))?), position.y),
             dots,
         ))
     }
@@ -508,7 +508,7 @@ impl Plot for GroupPlot {
                     .stroke(cx.theme().background)
                     .fill(series.color)
             }))
-            .title(time_label(&sample.time));
+            .title(time_label(sample.time));
         for (series, nearest) in self.nearest_samples(sample.time) {
             tooltip = tooltip.row(series.color, series.label.clone(), nearest.value.to_string());
         }
@@ -518,7 +518,7 @@ impl Plot for GroupPlot {
 
 #[derive(Clone)]
 struct Sample {
-    time: DateTime<Local>,
+    time: Timestamp,
     value: f64,
 }
 
@@ -557,7 +557,7 @@ impl Chart {
 }
 
 impl Series {
-    fn push(&mut self, time: DateTime<Local>, value: f64) {
+    fn push(&mut self, time: Timestamp, value: f64) {
         if self.samples.len() == SAMPLE_LIMIT {
             self.samples.pop_front();
         }
@@ -590,7 +590,7 @@ pub(super) struct Monitoring {
 
 impl Monitoring {
     /// Always opens a new standalone chart, reusing any retained field history.
-    pub(super) fn start(&mut self, topic: &str, pointer: &str, payload: &[u8], time: DateTime<Local>) -> bool {
+    pub(super) fn start(&mut self, topic: &str, pointer: &str, payload: &[u8], time: Timestamp) -> bool {
         if self.contains(topic, pointer) {
             return self.open_chart(FieldKey::new(topic, pointer));
         }
@@ -673,7 +673,7 @@ impl Monitoring {
     }
 
     /// Moves at most one standalone copy; grouped and other duplicate charts stay intact.
-    pub(super) fn add(&mut self, id: ChartId, field: &FieldKey, payload: &[u8], time: DateTime<Local>) -> bool {
+    pub(super) fn add(&mut self, id: ChartId, field: &FieldKey, payload: &[u8], time: Timestamp) -> bool {
         if !self.accepts(id, field) {
             return false;
         }
@@ -792,10 +792,10 @@ impl Monitoring {
             } else {
                 AreaChart::new(series.samples.iter().cloned())
                     .id((id.clone(), "area-chart"))
-                    .x(|sample: &Sample| time_label(&sample.time))
+                    .x(|sample: &Sample| time_label(sample.time))
                     .y(|sample: &Sample| sample.value)
                     .name(label.clone())
-                    .tooltip_title(|sample| time_label(&sample.time).into())
+                    .tooltip_title(|sample| time_label(sample.time).into())
                     .when(options.smooth, |chart| chart.natural())
                     .when(!options.smooth, |chart| chart.linear())
                     .y_domain(min, max)
@@ -972,30 +972,28 @@ mod tests {
     use super::*;
     use crate::topics::MessageProperties;
     use bytes::Bytes;
-    use chrono::{TimeZone, Timelike};
+    use jiff::{SignedDuration, civil::datetime};
 
     #[test]
     fn time_labels_omit_date_fraction_and_offset() {
-        let time = Local
-            .with_ymd_and_hms(2026, 1, 15, 9, 4, 5)
+        let time = datetime(2026, 1, 15, 9, 4, 5, 123_456_789)
+            .to_zoned_datetime(TimeZone::system())
             .unwrap()
-            .with_nanosecond(123_456_789)
-            .unwrap();
+            .timestamp();
 
-        assert_eq!(time_label(&time), "09:04:05");
+        assert_eq!(time_label(time), "09:04:05");
     }
 
     #[test]
     fn time_labels_convert_to_system_timezone_in_winter_and_summer() {
+        let local = TimeZone::system();
         for month in [1, 7] {
             for hour in [0, 23] {
-                let local = Local.with_ymd_and_hms(2026, month, 15, hour, 4, 5).unwrap();
-                let expected = format!("{hour:02}:04:05");
-                assert_eq!(time_label(&local.with_timezone(&chrono::Utc)), expected);
-                for offset in [-12 * 3600, 14 * 3600] {
-                    let time = local.with_timezone(&chrono::FixedOffset::east_opt(offset).unwrap());
-                    assert_eq!(time_label(&time), expected);
-                }
+                let time = datetime(2026, month, 15, hour, 4, 5, 0)
+                    .to_zoned_datetime(local.clone())
+                    .unwrap()
+                    .timestamp();
+                assert_eq!(time_label(time), format!("{hour:02}:04:05"));
             }
         }
     }
@@ -1053,7 +1051,7 @@ mod tests {
             payload: Bytes::copy_from_slice(payload.as_bytes()),
             qos: 0,
             retained: false,
-            received_at: Local::now(),
+            received_at: Timestamp::now(),
             properties: MessageProperties::default(),
         }
     }
@@ -1111,7 +1109,7 @@ mod tests {
     #[test]
     fn grouped_fields_from_different_topics_update_independently_and_reject_stale_seeds() {
         let mut monitoring = Monitoring::default();
-        let time = Local::now();
+        let time = Timestamp::now();
         monitoring.start("a", "", b"1", time);
         let field = FieldKey::new("b", "/a~1b~0c/0");
         assert!(!monitoring.add(ChartId(0), &field, br#"{"a/b~c":["not a number"]}"#, time));
@@ -1249,19 +1247,19 @@ mod tests {
     #[test]
     fn chart_ids_are_not_reused_after_close_or_clear() {
         let mut monitoring = Monitoring::default();
-        monitoring.start("a", "", b"1", Local::now());
+        monitoring.start("a", "", b"1", Timestamp::now());
         monitoring.stop(ChartId(0));
-        monitoring.start("a", "", b"1", Local::now());
+        monitoring.start("a", "", b"1", Timestamp::now());
         assert!(monitoring.members(ChartId(0)).is_none());
         monitoring.clear();
-        monitoring.start("a", "", b"1", Local::now());
+        monitoring.start("a", "", b"1", Timestamp::now());
         assert!(monitoring.members(ChartId(1)).is_none());
         assert!(monitoring.members(ChartId(2)).is_some());
     }
 
     #[test]
     fn grouped_domains_use_real_time_and_all_values_including_extremes() {
-        let time = Local::now();
+        let time = Timestamp::now();
         let plot = GroupPlot {
             id: "test".into(),
             left: 0.,
@@ -1279,7 +1277,7 @@ mod tests {
                     label: "b".into(),
                     color: Hsla::default(),
                     samples: vec![Sample {
-                        time: time + chrono::Duration::seconds(10),
+                        time: time + SignedDuration::from_secs(10),
                         value: f64::MAX,
                     }],
                 },
@@ -1297,7 +1295,7 @@ mod tests {
     fn grouped_hover_marks_each_fields_nearest_sample(cx: &mut gpui_kit::TestAppContext) {
         cx.update(gpui_kit::init);
         cx.update(|cx| {
-            let time = DateTime::from_timestamp(0, 0).unwrap().with_timezone(&Local);
+            let time = Timestamp::UNIX_EPOCH;
             let bounds = Bounds::new(point(px(100.), px(50.)), gpui_kit::size(px(260.), px(144.)));
             for offset in [0, 2] {
                 for kind in [ChartKind::Line, ChartKind::Area] {
@@ -1310,7 +1308,7 @@ mod tests {
                                 .into_iter()
                                 .enumerate()
                                 .map(|(ix, value)| Sample {
-                                    time: time + chrono::Duration::seconds(ix as i64 * 10 + offset),
+                                    time: time + SignedDuration::from_secs(ix as i64 * 10 + offset),
                                     value,
                                 })
                                 .collect(),
@@ -1334,7 +1332,7 @@ mod tests {
                         let (_, _, x, y) = plot.geometry(bounds, cx);
                         let position = |sample: &Sample| {
                             point(
-                                px(x.tick(&(sample.time.timestamp_millis() as f64)).unwrap()),
+                                px(x.tick(&(sample.time.as_millisecond() as f64)).unwrap()),
                                 px(y.tick(&(sample.value / plot.magnitude())).unwrap()),
                             )
                         };
@@ -1361,10 +1359,10 @@ mod tests {
         let mut monitoring = Monitoring::default();
         for ix in 0..7 {
             let topic = format!("topic/{ix}");
-            assert!(!monitoring.start(&topic, "", b"invalid", Local::now()));
-            assert!(monitoring.start(&topic, "", b"1", Local::now()));
+            assert!(!monitoring.start(&topic, "", b"invalid", Timestamp::now()));
+            assert!(monitoring.start(&topic, "", b"1", Timestamp::now()));
             assert_eq!(monitoring.charts[&ChartId(ix * 2)].color_ix, ix as usize * 2 % CHART_COLOR_COUNT);
-            assert!(monitoring.start(&topic, "", b"2", Local::now()));
+            assert!(monitoring.start(&topic, "", b"2", Timestamp::now()));
             assert_eq!(
                 monitoring.charts[&ChartId(ix * 2 + 1)].color_ix,
                 (ix as usize * 2 + 1) % CHART_COLOR_COUNT
@@ -1374,18 +1372,18 @@ mod tests {
         monitoring.toggle_chart(ChartId(2));
         monitoring.receive(&message("topic/1", "3"));
         assert_eq!(monitoring.charts[&ChartId(2)].color_ix, 2);
-        assert!(monitoring.start("next", "", b"4", Local::now()));
+        assert!(monitoring.start("next", "", b"4", Timestamp::now()));
         assert_eq!(monitoring.charts[&ChartId(14)].color_ix, 4);
         monitoring.clear();
-        assert!(monitoring.start("fresh", "", b"5", Local::now()));
+        assert!(monitoring.start("fresh", "", b"5", Timestamp::now()));
         assert_eq!(monitoring.charts[&ChartId(15)].color_ix, 0);
     }
 
     #[test]
     fn smoothing_is_per_chart_and_survives_chart_type_and_value_changes() {
         let mut monitoring = Monitoring::default();
-        monitoring.start("a", "", b"1", Local::now());
-        monitoring.start("b", "", b"2", Local::now());
+        monitoring.start("a", "", b"1", Timestamp::now());
+        monitoring.start("b", "", b"2", Timestamp::now());
         assert!(monitoring.charts[&ChartId(0)].smooth);
         assert!(monitoring.charts[&ChartId(1)].smooth);
         assert!(!monitoring.set_smoothing(chart_id(&monitoring, "missing", ""), false));
@@ -1503,7 +1501,7 @@ mod tests {
     #[test]
     fn start_seeds_once_and_duplicates_without_replacing_history() {
         let mut monitoring = Monitoring::default();
-        let time = Local::now();
+        let time = Timestamp::now();
         assert!(monitoring.start("a", "/n", br#"{"n":-2}"#, time));
         assert!(monitoring.start("a", "/n", br#"{"n":99}"#, time));
         let samples = &monitoring.topics["a"]["/n"].samples;
@@ -1514,7 +1512,7 @@ mod tests {
     fn receive_updates_all_fields_only_on_exact_topic() {
         let mut monitoring = Monitoring::default();
         for (topic, pointer) in [("a", "/n"), ("a", "/array/0"), ("ab", "/n")] {
-            assert!(monitoring.start(topic, pointer, br#"{"n":1,"array":[2]}"#, Local::now()));
+            assert!(monitoring.start(topic, pointer, br#"{"n":1,"array":[2]}"#, Timestamp::now()));
         }
         assert!(!monitoring.receive(&message("other", "invalid")));
         let received = message("a", r#"{"n":3,"array":[4]}"#);
@@ -1533,7 +1531,7 @@ mod tests {
     #[test]
     fn invalid_missing_and_nonnumeric_samples_are_ignored() {
         let mut monitoring = Monitoring::default();
-        assert!(monitoring.start("a", "/n", br#"{"n":1}"#, Local::now()));
+        assert!(monitoring.start("a", "/n", br#"{"n":1}"#, Timestamp::now()));
         for payload in [
             "invalid",
             "{}",
@@ -1544,7 +1542,7 @@ mod tests {
             r#"{"n":1e999}"#,
         ] {
             assert!(!monitoring.receive(&message("a", payload)), "{payload}");
-            assert!(!monitoring.start("b", "/n", payload.as_bytes(), Local::now()), "{payload}");
+            assert!(!monitoring.start("b", "/n", payload.as_bytes(), Timestamp::now()), "{payload}");
         }
         assert_eq!(monitoring.topics["a"]["/n"].samples.len(), 1);
     }
@@ -1552,7 +1550,7 @@ mod tests {
     #[test]
     fn retention_keeps_latest_300_samples_including_every_batched_message() {
         let mut monitoring = Monitoring::default();
-        assert!(monitoring.start("a", "", b"0", Local::now()));
+        assert!(monitoring.start("a", "", b"0", Timestamp::now()));
         let batch: Vec<_> = (1..=350).map(|value| message("a", &value.to_string())).collect();
         for received in &batch {
             assert!(monitoring.receive(received));
@@ -1567,8 +1565,8 @@ mod tests {
     #[test]
     fn stop_prunes_topics_and_clear_removes_every_series() {
         let mut monitoring = Monitoring::default();
-        assert!(monitoring.start("a", "", b"1", Local::now()));
-        assert!(monitoring.start("b", "", b"2", Local::now()));
+        assert!(monitoring.start("a", "", b"1", Timestamp::now()));
+        assert!(monitoring.start("b", "", b"2", Timestamp::now()));
         assert!(monitoring.stop(chart_id(&monitoring, "a", "")));
         assert!(!monitoring.contains("a", ""));
         assert!(!monitoring.stop(chart_id(&monitoring, "a", "")));
@@ -1581,7 +1579,7 @@ mod tests {
         for values in [vec![-5.0], vec![0.0, 0.0], vec![-10.0, 5.0], vec![f64::MAX], vec![-f64::MAX]] {
             let mut series = Series::default();
             for value in values {
-                series.push(Local::now(), value);
+                series.push(Timestamp::now(), value);
             }
             let (min, max) = series.y_domain();
             assert!(min.is_finite() && max.is_finite() && min < max);

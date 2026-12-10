@@ -6,7 +6,7 @@ use std::{
 };
 
 use bytes::Bytes;
-use chrono::{DateTime, Local};
+use jiff::Timestamp;
 
 pub const FLASH_DURATION: Duration = Duration::from_millis(600);
 const FLASH_FADE_IN: Duration = Duration::from_millis(100);
@@ -79,7 +79,7 @@ pub struct Message {
     pub payload: Bytes,
     pub qos: u8,
     pub retained: bool,
-    pub received_at: DateTime<Local>,
+    pub received_at: Timestamp,
     pub properties: MessageProperties,
 }
 
@@ -87,7 +87,7 @@ pub struct TopicValue {
     pub payload: Bytes,
     pub qos: u8,
     pub retained: bool,
-    pub received_at: DateTime<Local>,
+    pub received_at: Timestamp,
     pub messages: u64,
     pub properties: MessageProperties,
 }
@@ -291,7 +291,7 @@ mod tests {
             payload: Bytes::copy_from_slice(payload),
             qos: 1,
             retained: true,
-            received_at: Local::now(),
+            received_at: Timestamp::now(),
             properties: MessageProperties::default(),
         }
     }
@@ -334,7 +334,7 @@ mod tests {
     fn receive_rolls_over_previous_value_even_for_identical_messages() {
         let mut store = TopicStore::default();
         let now = Instant::now();
-        let received_at = Local::now();
+        let received_at = Timestamp::now();
         for _ in 0..3 {
             let mut incoming = message("home/temperature", b"21");
             incoming.received_at = received_at;

@@ -1,5 +1,4 @@
 use bytes::Bytes;
-use chrono::Local;
 use gpui_kit::InputEvent as _;
 use gpui_kit::component::{ActiveTheme, Theme, ThemeMode, WindowExt};
 use gpui_kit::test::TestWindowExt;
@@ -7,6 +6,7 @@ use gpui_kit::{
     AnyWindowHandle, App, AppContext, Bounds, ElementId, Entity, Focusable, Pixels, Styled, TestAppContext, Window, WindowBounds,
     WindowOptions, px, size,
 };
+use jiff::Timestamp;
 
 use super::{ConnectionStatus, ConnectionTestStatus, Explorer, messages::LocalizedError, open_test_window};
 use crate::{
@@ -799,6 +799,39 @@ fn open(cx: &mut TestAppContext, form: bool, width: f32, height: f32) -> (AnyWin
             },
         )
     })
+}
+
+#[test]
+fn received_age_uses_elapsed_time_units() {
+    for (millis, expected) in [
+        (-1_500, "just now"),
+        (999, "just now"),
+        (1_000, "1 second ago"),
+        (59_999, "59 seconds ago"),
+        (60_000, "1 minute ago"),
+        (3_600_000, "1 hour ago"),
+        (86_400_000, "1 day ago"),
+    ] {
+        assert_eq!(super::relative_received_age(jiff::SignedDuration::from_millis(millis)), expected);
+    }
+}
+
+#[test]
+fn received_age_refresh_waits_for_the_next_label_change() {
+    for (elapsed, delay) in [
+        (-1_500, 1_000),
+        (1_234, 766),
+        (59_999, 1),
+        (60_000, 60_000),
+        (120_500, 59_500),
+        (3_600_000, 3_600_000),
+        (86_400_000, 86_400_000),
+    ] {
+        assert_eq!(
+            super::received_age_refresh_delay(jiff::SignedDuration::from_millis(elapsed)),
+            std::time::Duration::from_millis(delay),
+        );
+    }
 }
 
 #[test]
@@ -2624,7 +2657,7 @@ fn message(topic: &str) -> Message {
         payload: Bytes::from_static(b"42"),
         qos: 0,
         retained: true,
-        received_at: Local::now(),
+        received_at: Timestamp::now(),
         properties: Default::default(),
     }
 }

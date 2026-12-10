@@ -15,11 +15,11 @@ category = "Developer Tool"
 anyhow = "1"
 anstyle-parse = "1"
 bytes = "1"
-chrono = "0.4"
 directories = "6"
 gpui-kit = { version = "0.13", features = ["tree-sitter", "gpui-fast"] }
 image = { version = "0.25", default-features = false, features = ["png"] }
 infer = { version = "0.22", default-features = false }
+jiff = "1.1"
 notify = "9"
 rumqttc = { version = "0.25", default-features = false, features = ["use-rustls", "websocket"] }
 rustls-native-certs = "0.8"

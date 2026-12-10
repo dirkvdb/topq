@@ -69,7 +69,7 @@ mod tests {
                 payload: bytes::Bytes::copy_from_slice(payload.as_bytes()),
                 qos: 0,
                 retained: false,
-                received_at: chrono::Local::now(),
+                received_at: jiff::Timestamp::now(),
                 messages: 1,
                 properties: MessageProperties::default(),
             };
@@ -88,7 +88,7 @@ mod tests {
             payload: bytes::Bytes::copy_from_slice(payload.as_bytes()),
             qos: 0,
             retained: false,
-            received_at: chrono::Local::now(),
+            received_at: jiff::Timestamp::now(),
             messages: 1,
             properties: MessageProperties::default(),
         };
@@ -103,7 +103,7 @@ mod tests {
             payload: bytes::Bytes::from_static(&[0xff, 0x00]),
             qos: 0,
             retained: false,
-            received_at: chrono::Local::now(),
+            received_at: jiff::Timestamp::now(),
             messages: 1,
             properties: MessageProperties::default(),
         };
@@ -127,7 +127,7 @@ mod tests {
                     payload: bytes::Bytes::copy_from_slice(payload),
                     qos: 0,
                     retained: false,
-                    received_at: chrono::Local::now(),
+                    received_at: jiff::Timestamp::now(),
                     properties: MessageProperties::default(),
                 },
                 std::time::Instant::now(),

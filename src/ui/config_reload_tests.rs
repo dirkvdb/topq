@@ -6,9 +6,9 @@ use std::{
 };
 
 use bytes::Bytes;
-use chrono::Local;
 use gpui_kit::component::Theme;
 use gpui_kit::{AnyWindowHandle, Bounds, Entity, TestAppContext, WindowBounds, WindowOptions, px, size};
+use jiff::Timestamp;
 use serde_json::json;
 use tokio::sync::mpsc;
 
@@ -62,7 +62,7 @@ fn open(cx: &mut TestAppContext) -> (AnyWindowHandle, Entity<Explorer>, mpsc::Se
                             payload: Bytes::from_static(b"42"),
                             qos: 0,
                             retained: true,
-                            received_at: Local::now(),
+                            received_at: Timestamp::now(),
                             properties: Default::default(),
                         },
                         Instant::now(),

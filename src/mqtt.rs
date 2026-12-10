@@ -12,7 +12,7 @@ use std::{
     time::Duration,
 };
 
-use chrono::Local;
+use jiff::Timestamp;
 
 use rumqttc::tokio_rustls::rustls::{
     self, ClientConfig, DigitallySignedStruct, RootCertStore, SignatureScheme,
@@ -791,7 +791,7 @@ async fn run(config: ConnectionConfig, sender: &mpsc::Sender<BrokerEvent>, mut c
                 payload: publish.payload,
                 qos: publish.qos as u8,
                 retained: publish.retain,
-                received_at: Local::now(),
+                received_at: Timestamp::now(),
                 properties: MessageProperties::from_publish(publish.properties),
             }),
             Ok(_) => continue,

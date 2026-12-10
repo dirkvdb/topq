@@ -50,13 +50,13 @@ mod tests {
     use std::{sync::Arc, time::Instant};
 
     use bytes::Bytes;
-    use chrono::Local;
     use gpui_kit::component::{
         Theme, ThemeMode, TitleBar,
         diff::{DiffFileStatus, DiffLineRange, DiffSide},
     };
     use gpui_kit::test::TestWindowExt;
     use gpui_kit::{App, AppContext, Bounds, Context, Entity, TestAppContext, Window, WindowBounds, WindowOptions, px, size};
+    use jiff::Timestamp;
     use rumqttc::v5::mqttbytes::v5::PublishProperties;
 
     use super::{super::open_test_window, Explorer};
@@ -1065,7 +1065,7 @@ mod tests {
             payload: Bytes::from_static(br#"{"on":true}"#),
             qos: 0,
             retained: false,
-            received_at: Local::now(),
+            received_at: Timestamp::now(),
             properties: MessageProperties::from_publish(content_type.map(|content_type| PublishProperties {
                 content_type: Some(content_type.to_owned()),
                 ..Default::default()

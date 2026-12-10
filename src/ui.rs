@@ -26,6 +26,7 @@ use gpui_kit::{
     App, ClipboardItem, Context, Entity, FocusHandle, HighlightStyle, IntoElement, KeyBinding, Render, Role, ScrollStrategy, SharedString,
     StyleRefinement, StyledText, Subscription, Task, TestSupportExt, Window, div, prelude::*, rems,
 };
+use jiff::{SignedDuration, Timestamp, tz::TimeZone};
 
 use crate::{
     appearance::{self, Appearance},
@@ -155,8 +156,8 @@ fn format_payload_size(bytes: usize) -> String {
     }
 }
 
-fn relative_received_age(received_at: &chrono::DateTime<chrono::Local>) -> String {
-    let seconds = chrono::Local::now().signed_duration_since(received_at).num_seconds().max(0);
+fn relative_received_age(elapsed: SignedDuration) -> String {
+    let seconds = elapsed.as_secs().max(0);
     if seconds == 0 {
         "just now".to_owned()
     } else if seconds < 60 {
@@ -173,8 +174,8 @@ fn relative_received_age(received_at: &chrono::DateTime<chrono::Local>) -> Strin
     }
 }
 
-fn received_age_refresh_delay(received_at: &chrono::DateTime<chrono::Local>) -> Duration {
-    let elapsed = chrono::Local::now().signed_duration_since(received_at).num_milliseconds().max(0);
+fn received_age_refresh_delay(elapsed: SignedDuration) -> Duration {
+    let elapsed = elapsed.as_millis().max(0);
     let interval = if elapsed < 60_000 {
         1_000
     } else if elapsed < 3_600_000 {
@@ -811,7 +812,8 @@ impl Explorer {
         };
         self.received_age_task = Some(cx.spawn_in(window, async move |view, cx| {
             loop {
-                cx.background_executor().timer(received_age_refresh_delay(&received_at)).await;
+                let elapsed = Timestamp::now().duration_since(received_at);
+                cx.background_executor().timer(received_age_refresh_delay(elapsed)).await;
                 if view
                     .update_in(cx, |view, _, cx| view.details_view.update(cx, |_, cx| cx.notify()))
                     .is_err()
@@ -1631,14 +1633,17 @@ impl Explorer {
                                 .flex_wrap()
                                 .text_xs()
                                 .text_color(cx.theme().muted_foreground)
-                                .child(format!("Received {}", value.received_at.format("%Y-%m-%d %H:%M:%S%.3f")))
+                                .child(format!(
+                                    "Received {}",
+                                    TimeZone::system().to_datetime(value.received_at).strftime("%Y-%m-%d %H:%M:%S%.3f")
+                                ))
                                 .child(
                                     div().id("received-age").test_support().flex_none().child(
                                         Tag::secondary()
                                             .small()
                                             .outline()
                                             .text_xs()
-                                            .child(relative_received_age(&value.received_at)),
+                                            .child(relative_received_age(Timestamp::now().duration_since(value.received_at))),
                                     ),
                                 ),
                         )
