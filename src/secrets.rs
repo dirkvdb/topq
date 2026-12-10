@@ -26,9 +26,12 @@ mod linux {
     fn backend_error(error: oo7::Error) -> Error {
         match error {
             oo7::Error::DBus(oo7::dbus::Error::Dismissed)
-            | oo7::Error::DBus(oo7::dbus::Error::Service(oo7::dbus::ServiceError::IsLocked(_)))
-            | oo7::Error::File(oo7::file::Error::Locked) => Error::AccessDenied,
-            oo7::Error::File(oo7::file::Error::Utf8(_)) => Error::NotDecodable,
+            | oo7::Error::DBus(oo7::dbus::Error::Service(oo7::dbus::ServiceError::IsLocked(_))) => Error::AccessDenied,
+            oo7::Error::File(error) => match *error {
+                oo7::file::Error::Locked => Error::AccessDenied,
+                oo7::file::Error::Utf8(_) => Error::NotDecodable,
+                _ => Error::OperationFailed,
+            },
             _ => Error::OperationFailed,
         }
     }
@@ -136,8 +139,7 @@ mod linux {
         fn file_keyring(path: &std::path::Path) -> Arc<oo7::Keyring> {
             // Explicit file backend and a test-only encryption key: no portal,
             // session bus, environment mutation, or user's credential store.
-            let file = block_on(oo7::file::UnlockedKeyring::load(path, oo7::Secret::blob([42; 64]))).unwrap();
-            Arc::new(oo7::Keyring::File(Arc::new(Some(oo7::file::Keyring::Unlocked(file)).into())))
+            Arc::new(block_on(oo7::Keyring::sandboxed_with_path(path, oo7::Secret::blob([42; 64]))).unwrap())
         }
 
         #[test]
@@ -213,9 +215,14 @@ mod linux {
         }
 
         #[test]
+        fn locked_file_backend_error_is_access_denied() {
+            assert_eq!(backend_error(oo7::file::Error::Locked.into()), Error::AccessDenied);
+        }
+
+        #[test]
         fn backend_errors_discard_arbitrary_payloads() {
             assert_eq!(
-                backend_error(oo7::Error::File(oo7::file::Error::TargetFileChanged("secret-in-error".into()))),
+                backend_error(oo7::file::Error::TargetFileChanged("secret-in-error".into()).into()),
                 Error::OperationFailed
             );
             assert_eq!(

@@ -20,13 +20,13 @@ directories = "6"
 gpui-kit = { version = "0.13", features = ["tree-sitter", "gpui-fast"] }
 image = { version = "0.25", default-features = false, features = ["png"] }
 infer = { version = "0.22", default-features = false }
-notify = "8"
+notify = "9"
 rumqttc = { version = "0.25", default-features = false, features = ["use-rustls", "websocket"] }
 rustls-native-certs = "0.8"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 similar = "3.2"
-toml = "1.1"
+toml = "1.2"
 percent-encoding = "2.3"
 url = "2.5"
 tokio = { version = "1", features = ["rt", "time", "sync", "macros"] }
@@ -37,7 +37,7 @@ tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
 keyring = { version = "4.2", default-features = false, features = ["v1"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
-oo7 = { version = "0.6", default-features = false, features = ["async-std", "native_crypto"] }
+oo7 = { version = "0.7", default-features = false, features = ["async-std", "native_crypto"] }
 futures-lite = "2"
 
 [dev-dependencies]
