@@ -59,13 +59,13 @@ mod tests {
     use gpui_kit::{App, AppContext, Bounds, Context, Entity, TestAppContext, Window, WindowBounds, WindowOptions, px, size};
     use rumqttc::v5::mqttbytes::v5::PublishProperties;
 
-    use super::Explorer;
+    use super::{super::open_test_window, Explorer};
     use crate::topics::{Message, MessageProperties};
 
     #[gpui_kit::test]
     fn ansi_payload_display_updates_styles_and_preserves_raw_copy(cx: &mut TestAppContext) {
         for mode in [ThemeMode::Light, ThemeMode::Dark] {
-            let (handle, view) = cx.update(|cx| {
+            let (handle, view) = open_test_window(cx, |cx| {
                 if !cx.has_global::<Theme>() {
                     gpui_kit::init(cx);
                     crate::appearance::register_bundled(cx).unwrap();
@@ -80,7 +80,6 @@ mod tests {
                         explorer
                     })
                 })
-                .unwrap()
             });
             for (raw, displayed, styled) in [
                 ("\x1b[1;31mNo clients; rebooting\x1b[0m", "No clients; rebooting", true),
@@ -132,7 +131,7 @@ mod tests {
     #[gpui_kit::test]
     fn preview_toggle_switches_processing_and_keeps_live_updates_raw(cx: &mut TestAppContext) {
         for mode in [ThemeMode::Light, ThemeMode::Dark] {
-            let (handle, view) = cx.update(|cx| {
+            let (handle, view) = open_test_window(cx, |cx| {
                 if !cx.has_global::<Theme>() {
                     gpui_kit::init(cx);
                     crate::appearance::register_bundled(cx).unwrap();
@@ -147,7 +146,6 @@ mod tests {
                         explorer
                     })
                 })
-                .unwrap()
             });
             for (content_type, raw, processed, language) in [
                 (None, "{\"on\":true}", "{\n  \"on\": true\n}", "json"),
@@ -325,7 +323,7 @@ mod tests {
 
     #[gpui_kit::test]
     fn payload_diff_keeps_source_visible_while_comparisons_are_pending(cx: &mut TestAppContext) {
-        let (handle, view) = cx.update(|cx| {
+        let (handle, view) = open_test_window(cx, |cx| {
             gpui_kit::init(cx);
             crate::appearance::register_bundled(cx).unwrap();
             super::super::init(cx);
@@ -345,7 +343,6 @@ mod tests {
                     explorer
                 })
             })
-            .unwrap()
         });
         cx.run_until_parked();
         cx.update_window(handle, |_, window, cx| {
@@ -397,7 +394,7 @@ mod tests {
             "latest\none\ntwo\nthree\nfour\nfive\nsix\nseven\neight\nnine\nlatest end\n",
         ];
         for mode in [ThemeMode::Light, ThemeMode::Dark] {
-            let (handle, view) = cx.update(|cx| {
+            let (handle, view) = open_test_window(cx, |cx| {
                 if !cx.has_global::<Theme>() {
                     gpui_kit::init(cx);
                     crate::appearance::register_bundled(cx).unwrap();
@@ -410,7 +407,7 @@ mod tests {
                         ..WindowOptions::default()
                     },
                     cx,
-                    |window, cx| {
+                    move |window, cx| {
                         cx.new(|cx| {
                             let mut explorer = Explorer::with_settings(None, None, None, window, cx);
                             explorer.show_config = false;
@@ -420,7 +417,6 @@ mod tests {
                         })
                     },
                 )
-                .unwrap()
             });
             cx.run_until_parked();
             cx.update_window(handle, |_, window, cx| {
@@ -451,7 +447,7 @@ mod tests {
                     );
                     for text in ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine"] {
                         assert!(
-                            sources.iter().any(|row| row.label() == Some(text) && row.visible()),
+                            sources.iter().any(|row| row.value() == Some(text) && row.visible()),
                             "missing unchanged line {text}"
                         );
                     }
@@ -470,7 +466,7 @@ mod tests {
     fn payload_diff_font_metrics_and_top_inset_match_editor_across_themes_and_zoom(cx: &mut TestAppContext) {
         for mode in [ThemeMode::Light, ThemeMode::Dark] {
             for (font_size, mono_font_size) in [(14., 12.), (18., 16.)] {
-                let (handle, view) = cx.update(|cx| {
+                let (handle, view) = open_test_window(cx, |cx| {
                     if !cx.has_global::<Theme>() {
                         gpui_kit::init(cx);
                         crate::appearance::register_bundled(cx).unwrap();
@@ -487,13 +483,12 @@ mod tests {
                             explorer
                         })
                     })
-                    .inspect(|_| {
-                        Theme::update(cx, |theme| {
-                            theme.font_size = px(font_size);
-                            theme.mono_font_size = px(mono_font_size);
-                        });
-                    })
-                    .unwrap()
+                });
+                cx.update(|cx| {
+                    Theme::update(cx, |theme| {
+                        theme.font_size = px(font_size);
+                        theme.mono_font_size = px(mono_font_size);
+                    });
                 });
                 cx.run_until_parked();
                 let (editor_inset, editor_character_size) = cx
@@ -512,7 +507,7 @@ mod tests {
                     let first_row = gpui_kit::base::test_support::snapshots(window)
                         .into_iter()
                         .find(|snapshot| {
-                            snapshot.label() == Some("{") && snapshot.path().last() == Some(&gpui_kit::ElementId::from("source"))
+                            snapshot.value() == Some("{") && snapshot.path().last() == Some(&gpui_kit::ElementId::from("source"))
                         })
                         .expect("the diff's first source row should be rendered");
                     let diff_inset = first_row.bounds().top() - window.find("payload-diff").bounds().top();
@@ -537,7 +532,7 @@ mod tests {
     #[gpui_kit::test]
     fn payload_diff_toggle_supports_pointer_and_space_and_shows_the_first_payload(cx: &mut TestAppContext) {
         for mode in [ThemeMode::Light, ThemeMode::Dark] {
-            let (handle, view) = cx.update(|cx| {
+            let (handle, view) = open_test_window(cx, |cx| {
                 if !cx.has_global::<Theme>() {
                     gpui_kit::init(cx);
                     crate::appearance::register_bundled(cx).unwrap();
@@ -553,7 +548,6 @@ mod tests {
                         explorer
                     })
                 })
-                .unwrap()
             });
             cx.run_until_parked();
             cx.update_window(handle, |_, window, cx| {
@@ -627,7 +621,7 @@ mod tests {
     #[gpui_kit::test]
     fn payload_diff_rolls_over_live_and_retains_history_while_another_topic_is_selected(cx: &mut TestAppContext) {
         for mode in [ThemeMode::Light, ThemeMode::Dark] {
-            let (handle, view) = cx.update(|cx| {
+            let (handle, view) = open_test_window(cx, |cx| {
                 if !cx.has_global::<Theme>() {
                     gpui_kit::init(cx);
                     crate::appearance::register_bundled(cx).unwrap();
@@ -645,7 +639,6 @@ mod tests {
                         explorer
                     })
                 })
-                .unwrap()
             });
             cx.run_until_parked();
             cx.update_window(handle, |_, window, cx| {
@@ -736,7 +729,7 @@ mod tests {
     #[gpui_kit::test]
     fn payload_diff_follows_preview_formatting_and_always_copies_the_latest_raw_payload(cx: &mut TestAppContext) {
         for mode in [ThemeMode::Light, ThemeMode::Dark] {
-            let (handle, view) = cx.update(|cx| {
+            let (handle, view) = open_test_window(cx, |cx| {
                 if !cx.has_global::<Theme>() {
                     gpui_kit::init(cx);
                     crate::appearance::register_bundled(cx).unwrap();
@@ -750,7 +743,6 @@ mod tests {
                         explorer
                     })
                 })
-                .unwrap()
             });
             for (topic, previous_raw, current_raw, previous_preview, current_preview, language) in [
                 (
@@ -826,7 +818,7 @@ mod tests {
     #[gpui_kit::test]
     fn payload_diff_is_suppressed_for_binary_and_images_and_explains_a_previous_binary_payload(cx: &mut TestAppContext) {
         for mode in [ThemeMode::Light, ThemeMode::Dark] {
-            let (handle, view) = cx.update(|cx| {
+            let (handle, view) = open_test_window(cx, |cx| {
                 if !cx.has_global::<Theme>() {
                     gpui_kit::init(cx);
                     crate::appearance::register_bundled(cx).unwrap();
@@ -842,7 +834,6 @@ mod tests {
                         explorer
                     })
                 })
-                .unwrap()
             });
             cx.run_until_parked();
             cx.update_window(handle, |_, window, cx| {
@@ -927,7 +918,7 @@ mod tests {
 
     #[gpui_kit::test]
     fn payload_diff_rebuilds_when_a_topic_is_deleted_and_recreated_before_refresh(cx: &mut TestAppContext) {
-        let (handle, view) = cx.update(|cx| {
+        let (handle, view) = open_test_window(cx, |cx| {
             gpui_kit::init(cx);
             crate::appearance::register_bundled(cx).unwrap();
             super::super::init(cx);
@@ -941,7 +932,6 @@ mod tests {
                     explorer
                 })
             })
-            .unwrap()
         });
         cx.run_until_parked();
         cx.update_window(handle, |_, window, cx| {
@@ -974,7 +964,7 @@ mod tests {
 
     #[gpui_kit::test]
     fn large_raw_images_only_format_visible_bytes_and_support_navigation(cx: &mut TestAppContext) {
-        let (handle, view) = cx.update(|cx| {
+        let (handle, view) = open_test_window(cx, |cx| {
             gpui_kit::init(cx);
             crate::appearance::register_bundled(cx).unwrap();
             super::super::init(cx);
@@ -995,7 +985,6 @@ mod tests {
                     })
                 },
             )
-            .unwrap()
         });
         // Include both binary and huge single-line textual image data.
         for (content_type, byte) in [("image/png", 0xff), ("image/svg+xml", b'x')] {
@@ -1110,7 +1099,7 @@ mod tests {
         const CORRUPT_PNG: &[u8] = b"\x89PNG\r\n\x1a\n";
         const PSD: &[u8] = b"8BPS\x00\x01\x00\x00\x00\x00\x00\x00\x00\x01\x00\x00\x00\x01\x00\x00\x00\x01\x00\x08\x00\x01";
         for mode in [ThemeMode::Light, ThemeMode::Dark] {
-            let (handle, view) = cx.update(|cx| {
+            let (handle, view) = open_test_window(cx, |cx| {
                 if !cx.has_global::<Theme>() {
                     gpui_kit::init(cx);
                     crate::appearance::register_bundled(cx).unwrap();
@@ -1138,7 +1127,6 @@ mod tests {
                         })
                     },
                 )
-                .unwrap()
             });
             cx.update_window(handle, |_, window, cx| {
                 window.activate_window();
@@ -1288,8 +1276,8 @@ mod tests {
                                 );
                                 let original = decoded.size(0).map(|dimension| px(u32::from(dimension) as f32));
                                 let fitted = gpui_kit::ObjectFit::ScaleDown.get_bounds(image_bounds, decoded.size(0));
-                                let scale = (bounds.size.width / original.width)
-                                    .min(bounds.size.height / original.height)
+                                let scale = (f32::from(bounds.size.width) / f32::from(original.width))
+                                    .min(f32::from(bounds.size.height) / f32::from(original.height))
                                     .min(1.);
                                 assert!((fitted.size.width - original.width * scale).abs() <= px(0.01));
                                 assert!((fitted.size.height - original.height * scale).abs() <= px(0.01));
@@ -1403,7 +1391,7 @@ mod tests {
     #[gpui_kit::test]
     fn content_type_details_follow_latest_message_without_changing_payload_format(cx: &mut TestAppContext) {
         for mode in [ThemeMode::Light, ThemeMode::Dark] {
-            let (handle, view) = cx.update(|cx| {
+            let (handle, view) = open_test_window(cx, |cx| {
                 if !cx.has_global::<Theme>() {
                     gpui_kit::init(cx);
                     crate::appearance::register_bundled(cx).unwrap();
@@ -1428,7 +1416,6 @@ mod tests {
                         })
                     },
                 )
-                .unwrap()
             });
 
             cx.update_window(handle, |_, window, cx| {

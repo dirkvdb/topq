@@ -24,7 +24,7 @@
           inherit system;
           overlays = [ rust-overlay.overlays.default ];
         };
-        rustToolchain = pkgs.rust-bin.stable."1.99.0".minimal;
+        rustToolchain = pkgs.rust-bin.stable."1.100.1".minimal;
         rustPlatform = pkgs.makeRustPlatform {
           cargo = rustToolchain;
           rustc = rustToolchain;

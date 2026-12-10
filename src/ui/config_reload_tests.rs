@@ -20,7 +20,7 @@ fn open(cx: &mut TestAppContext) -> (AnyWindowHandle, Entity<Explorer>, mpsc::Se
     // Native filesystem callbacks wake the executor from an OS-owned thread.
     cx.executor().allow_parking();
     let (sender, events) = mpsc::channel(4);
-    let (handle, view) = cx.update(|cx| {
+    let (handle, view) = super::super::open_test_window(cx, |cx| {
         if !cx.has_global::<Theme>() {
             gpui_kit::init(cx);
             appearance::register_bundled(cx).unwrap();
@@ -74,7 +74,6 @@ fn open(cx: &mut TestAppContext) -> (AnyWindowHandle, Entity<Explorer>, mpsc::Se
                 })
             },
         )
-        .unwrap()
     });
     cx.run_until_parked();
     (handle, view, sender)

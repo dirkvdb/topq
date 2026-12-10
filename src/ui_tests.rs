@@ -8,7 +8,7 @@ use gpui_kit::{
     WindowOptions, px, size,
 };
 
-use super::{ConnectionStatus, ConnectionTestStatus, Explorer, messages::LocalizedError};
+use super::{ConnectionStatus, ConnectionTestStatus, Explorer, messages::LocalizedError, open_test_window};
 use crate::{
     appearance::{Appearance, AppearanceMode, ReduceMotion},
     config::{self, ConnectionConfig, ConnectionField, SavedConnections, TopicSubscription},
@@ -762,7 +762,7 @@ fn monitoring_charts_wrap_into_rows_as_window_width_changes(cx: &mut TestAppCont
 }
 
 fn open(cx: &mut TestAppContext, form: bool, width: f32, height: f32) -> (AnyWindowHandle, Entity<Explorer>) {
-    cx.update(|cx| {
+    open_test_window(cx, |cx| {
         if !cx.has_global::<Theme>() {
             gpui_kit::init(cx);
             crate::appearance::register_bundled(cx).unwrap();
@@ -774,7 +774,7 @@ fn open(cx: &mut TestAppContext, form: bool, width: f32, height: f32) -> (AnyWin
                 ..gpui_kit::component::TitleBar::window_options()
             },
             cx,
-            |window, cx| {
+            move |window, cx| {
                 cx.new(|cx| {
                     let mut view = Explorer::with_settings(None, None, None, window, cx);
                     if !form {
@@ -798,7 +798,6 @@ fn open(cx: &mut TestAppContext, form: bool, width: f32, height: f32) -> (AnyWin
                 })
             },
         )
-        .unwrap()
     })
 }
 
@@ -1195,8 +1194,9 @@ fn ui_state_is_saved_as_one_snapshot_only_when_the_window_closes(cx: &mut TestAp
         cx.run_until_parked();
         assert_eq!(config::load_ui_state(), expected);
 
-        let (restored_handle, restored) = cx
-            .update(|cx| gpui_kit::open_window(WindowOptions::default(), cx, |window, cx| cx.new(|cx| Explorer::new(window, cx))).unwrap());
+        let (restored_handle, restored) = open_test_window(cx, |cx| {
+            gpui_kit::open_window(WindowOptions::default(), cx, |window, cx| cx.new(|cx| Explorer::new(window, cx)))
+        });
         cx.update(|cx| assert_eq!(restored.read(cx).ui_state(), expected));
         drop(restored);
         cx.update_window(restored_handle, |_, window, _| window.remove_window()).unwrap();
@@ -3189,7 +3189,7 @@ fn startup_with_missing_password_does_not_start_a_connection(cx: &mut TestAppCon
         })
         .unwrap();
     });
-    let (handle, view) = cx.update(|cx| {
+    let (handle, view) = open_test_window(cx, |cx| {
         gpui_kit::open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(Bounds::new(Default::default(), size(px(900.), px(640.))))),
@@ -3198,7 +3198,6 @@ fn startup_with_missing_password_does_not_start_a_connection(cx: &mut TestAppCon
             cx,
             |window, cx| cx.new(|cx| Explorer::new(window, cx)),
         )
-        .unwrap()
     });
     cx.update_window(handle, |_, window, cx| {
         window.render_frame(cx);

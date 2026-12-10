@@ -10,7 +10,7 @@ use crate::{
     mqtt::{self, Qos},
 };
 use gpui_kit::assets::IconName as AssetIconName;
-use gpui_kit::base::{Link, Radio, RadioGroup};
+use gpui_kit::base::{Link, Radio};
 use gpui_kit::component::{
     ActiveTheme, AxisExt, Disableable, FocusTrapElement, Icon, IconName, Sizable, StyledExt, Theme, ThemeColor, ThemeConfig, ThemeMode,
     ThemeRegistry, WindowExt,
@@ -29,9 +29,9 @@ use gpui_kit::component::{
     tooltip::Tooltip,
 };
 use gpui_kit::{
-    AnyElement, App, Asset, AvailableSpace, Axis, Bounds, Context, Div, Element, ElementId, Entity, GlobalElementId, ImageCacheError,
-    InspectorElementId, IntoElement, LayoutId, MouseButton, ObjectFit, Pixels, RenderImage, Role, SharedString, Style, StyledImage,
-    TestSupportExt, WeakEntity, Window, div, img, prelude::*, px, relative, rems, size,
+    AnyElement, App, Asset, AvailableSpace, Bounds, Context, Div, Element, ElementId, Entity, GlobalElementId, ImageCacheError,
+    InspectorElementId, IntoElement, LayoutId, MouseButton, ObjectFit, Orientation, Pixels, RenderImage, Role, SharedString, Stateful,
+    Style, StyledImage, TestSupportExt, WeakEntity, Window, div, img, prelude::*, px, relative, rems, size,
 };
 
 const ABOUT_LOGO_SIZE_REM: f32 = 6.;
@@ -85,14 +85,6 @@ impl Asset for AboutLogo {
 // The native header's title row shrink-wraps its suffix. A large preferred width with a zero
 // minimum lets that row fill the page without overflowing or replacing its full-width divider.
 struct HeaderSpacer;
-
-impl IntoElement for HeaderSpacer {
-    type Element = Self;
-
-    fn into_element(self) -> Self {
-        self
-    }
-}
 
 impl Element for HeaderSpacer {
     type RequestLayoutState = ();
@@ -1564,13 +1556,17 @@ impl Explorer {
             .child(div().text_sm().text_color(cx.theme().muted_foreground).child(description))
     }
 
+    fn appearance_card_group(id: &'static str, label: &'static str, orientation: Orientation) -> Stateful<Div> {
+        // Kit's RadioGroup selects on arrow navigation. Keep each card a Tab stop so
+        // moving focus doesn't change or save the appearance until activation.
+        div().id(id).role(Role::RadioGroup).aria_label(label).aria_orientation(orientation)
+    }
+
     fn appearance_mode_choices(view: WeakEntity<Self>, cx: &App) -> impl IntoElement {
         let light = Self::theme_preview_colors(&cx.theme().light_theme);
         let dark = Self::theme_preview_colors(&cx.theme().dark_theme);
         div().id("appearance-mode").test_support().child(
-            RadioGroup::new("appearance-mode-choices")
-                .aria_label("Appearance mode")
-                .axis(Axis::Horizontal)
+            Self::appearance_card_group("appearance-mode-choices", "Appearance mode", Orientation::Horizontal)
                 .h_flex()
                 .flex_wrap()
                 .gap_4()
@@ -1748,13 +1744,17 @@ impl Explorer {
             ("light-themes", "Light themes")
         };
         div().v_flex().gap_3().child(div().font_semibold().child(title)).child(
-            RadioGroup::new(id).aria_label(title).flex().flex_wrap().gap_3().children(
-                ThemeRegistry::global(cx)
-                    .sorted_themes()
-                    .into_iter()
-                    .filter(|theme| theme.mode == mode)
-                    .map(|theme| Self::theme_card(view.clone(), theme, cx)),
-            ),
+            Self::appearance_card_group(id, title, Orientation::Vertical)
+                .flex()
+                .flex_wrap()
+                .gap_3()
+                .children(
+                    ThemeRegistry::global(cx)
+                        .sorted_themes()
+                        .into_iter()
+                        .filter(|theme| theme.mode == mode)
+                        .map(|theme| Self::theme_card(view.clone(), theme, cx)),
+                ),
         )
     }
 
