@@ -106,7 +106,7 @@ jobs:
           arch: x64
 
       - name: Set up mise and packaging tools
-        uses: jdx/mise-action@v4
+        uses: jdx/mise-action@v5.6.0
         with:
           version: 2026.10.4
           cache: false

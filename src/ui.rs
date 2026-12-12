@@ -1911,11 +1911,9 @@ impl Render for Explorer {
 #[track_caller]
 fn open_test_window(
     cx: &gpui_kit::TestAppContext,
-    open: impl FnOnce(&mut App) -> Task<anyhow::Result<(gpui_kit::AnyWindowHandle, Entity<Explorer>)>>,
+    open: impl FnOnce(&mut App) -> anyhow::Result<(gpui_kit::AnyWindowHandle, Entity<Explorer>)>,
 ) -> (gpui_kit::AnyWindowHandle, Entity<Explorer>) {
-    // Release the App borrow before the window task re-enters it.
-    let window = cx.update(open);
-    cx.foreground_executor().block_test(window).expect("open explorer test window")
+    cx.update(open).expect("open explorer test window")
 }
 
 #[cfg(test)]

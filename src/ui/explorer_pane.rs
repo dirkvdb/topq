@@ -447,7 +447,7 @@ mod tests {
                     );
                     for text in ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine"] {
                         assert!(
-                            sources.iter().any(|row| row.value() == Some(text) && row.visible()),
+                            sources.iter().any(|row| row.label() == Some(text) && row.visible()),
                             "missing unchanged line {text}"
                         );
                     }
@@ -507,7 +507,7 @@ mod tests {
                     let first_row = gpui_kit::base::test_support::snapshots(window)
                         .into_iter()
                         .find(|snapshot| {
-                            snapshot.value() == Some("{") && snapshot.path().last() == Some(&gpui_kit::ElementId::from("source"))
+                            snapshot.label() == Some("{") && snapshot.path().last() == Some(&gpui_kit::ElementId::from("source"))
                         })
                         .expect("the diff's first source row should be rendered");
                     let diff_inset = first_row.bounds().top() - window.find("payload-diff").bounds().top();
