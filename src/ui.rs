@@ -1911,9 +1911,13 @@ impl Render for Explorer {
 #[track_caller]
 fn open_test_window(
     cx: &gpui_kit::TestAppContext,
-    open: impl FnOnce(&mut App) -> anyhow::Result<(gpui_kit::AnyWindowHandle, Entity<Explorer>)>,
+    open: impl FnOnce(&mut App) -> Task<anyhow::Result<(gpui_kit::AnyWindowHandle, Entity<Explorer>)>>,
 ) -> (gpui_kit::AnyWindowHandle, Entity<Explorer>) {
-    cx.update(open).expect("open explorer test window")
+    let window = cx.update(open);
+    cx.run_until_parked();
+    futures_lite::future::block_on(futures_lite::future::poll_once(window))
+        .expect("window task finished after running the test executor")
+        .expect("open explorer test window")
 }
 
 #[cfg(test)]
