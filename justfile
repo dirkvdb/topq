@@ -38,7 +38,13 @@ dmg:
     /bin/ln -sfn /Applications dist/build/release/bundle/osx/Applications
     /bin/mkdir -p dist/build/release/bundle/dmg
     /usr/bin/hdiutil create -ov -volname TopQ -srcfolder dist/build/release/bundle/osx -format UDZO dist/build/release/bundle/dmg/TopQ.dmg
-    /usr/bin/hdiutil verify dist/build/release/bundle/dmg/TopQ.dmg
+    # DiskImages can briefly report a newly created image as unavailable.
+    dmg=dist/build/release/bundle/dmg/TopQ.dmg; \
+        for delay in 2 5; do \
+            if /usr/bin/hdiutil verify "$dmg"; then exit 0; fi; \
+            /bin/sleep "$delay"; \
+        done; \
+        /usr/bin/hdiutil verify "$dmg"
 
 # Windows: select dist/mise.windows.toml via MISE_DEFAULT_CONFIG_FILENAME.
 msi:
@@ -69,7 +75,7 @@ flatpak-check:
 [linux]
 setup-flatpak: flatpak-check
     flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
-    flatpak install --user --noninteractive flathub org.freedesktop.Platform//25.08 org.freedesktop.Sdk//25.08 org.freedesktop.Sdk.Extension.rust-stable//25.08 org.freedesktop.Sdk.Extension.llvm20//25.08
+    flatpak install --user --noninteractive flathub org.freedesktop.Platform//25.08 org.freedesktop.Sdk//25.08 org.freedesktop.Sdk.Extension.llvm20//25.08
 
 # Build and export a local Flatpak bundle; run setup-flatpak first.
 [linux]

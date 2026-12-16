@@ -1,6 +1,6 @@
 # Packaging
 
-Packaging uses mise-managed just 1.56.0, Rust 1.98.0, cargo-binstall 1.25.2,
+Packaging uses mise-managed just 1.56.0, Rust 1.100.1, cargo-binstall 1.25.2,
 and cargo-bundle (0.12.0 for macOS/Windows, 0.11.0 for Linux). Cargo-bundle
 provides app and DMG generation; cargo-packager offers an updater but is not
 needed for this workflow. Cargo-dist is aimed at broader release automation.
@@ -150,7 +150,7 @@ can use the runtime's `--appimage-extract-and-run` option. The AppImage is unsig
 ## Linux Flatpak
 
 Flatpak builds independently of the host's native libraries, using the Freedesktop
-25.08 SDK, its Rust stable and LLVM 20 extensions, and the corresponding runtime.
+25.08 SDK, its LLVM 20 extension, and the corresponding runtime.
 It does not use cargo-bundle. Install `flatpak`, `flatpak-builder`, AppStream
 (with compose support), Cargo, and `just` on the host (or use mise with
 `dist/mise.flatpak.toml` for Cargo and just). The Flatpak mise configuration
@@ -179,8 +179,8 @@ just setup-flatpak
 just flatpak
 ```
 
-`setup-flatpak` adds Flathub if needed and installs the runtime, SDK, and Rust/LLVM
-extensions noninteractively for the host architecture (including aarch64). It
+`setup-flatpak` adds Flathub if needed and installs the runtime, SDK, and LLVM
+extension noninteractively for the host architecture (including aarch64). It
 requires network access and may download several gigabytes. It can be rerun safely;
 it does not install host CLI tools or enable the NixOS Flatpak service.
 
@@ -190,8 +190,10 @@ This preparation needs network access when dependencies are not already cached.
 The manifest then builds the current checkout with `cargo build --release --frozen`
 inside Flatpak's offline sandbox. Themes and GPUI assets are embedded in the
 binary; the desktop entry, icon, AppStream metadata, and license are installed
-alongside it. The Rust stable SDK extension is updated by Flathub independently
-of the host's mise-pinned toolchain.
+alongside it. Flatpak Builder downloads the checksum-pinned Rust 1.100.1 archive
+for the build architecture before entering the sandbox. The compiler stays in
+the build directory and is not included in the bundle. GPUI requires Rust 1.100
+or newer, which the Freedesktop 25.08 Rust extension did not provide.
 
 The output is `dist/build/flatpak/TopQ.flatpak`. Install and launch it with:
 

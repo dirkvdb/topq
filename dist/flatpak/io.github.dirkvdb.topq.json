@@ -4,7 +4,6 @@
   "runtime-version": "25.08",
   "sdk": "org.freedesktop.Sdk",
   "sdk-extensions": [
-    "org.freedesktop.Sdk.Extension.rust-stable",
     "org.freedesktop.Sdk.Extension.llvm20"
   ],
   "command": "topq",
@@ -16,7 +15,8 @@
     "--device=dri"
   ],
   "build-options": {
-    "append-path": "/usr/lib/sdk/rust-stable/bin:/usr/lib/sdk/llvm20/bin",
+    "prepend-path": "/run/build/topq/rust/bin",
+    "append-path": "/usr/lib/sdk/llvm20/bin",
     "env": {
       "CARGO_HOME": "/run/build/topq/cargo-home",
       "LIBCLANG_PATH": "/usr/lib/sdk/llvm20/lib"
@@ -27,6 +27,7 @@
       "name": "topq",
       "buildsystem": "simple",
       "build-commands": [
+        "sh rust-installer/install.sh --prefix=\"$PWD/rust\" --components=\"rustc,rust-std-$(uname -m)-unknown-linux-gnu,cargo\" --disable-ldconfig",
         "cargo build --release --frozen --bin topq",
         "install -Dm755 target/release/topq /app/bin/topq",
         "desktop-file-edit --set-icon=io.github.dirkvdb.topq topq.desktop",
@@ -40,6 +41,20 @@
           "type": "dir",
           "path": "../..",
           "skip": [".git", ".agents", ".devenv", ".direnv", ".flatpak-builder", "target", "dist"]
+        },
+        {
+          "type": "archive",
+          "url": "https://static.rust-lang.org/dist/2026-11-27/rust-1.100.1-x86_64-unknown-linux-gnu.tar.xz",
+          "sha256": "cf0d1dc00dbccc0bc63ec0bdb3da8bafe3e969cb3fbfa36dc5e6205467a50fea",
+          "only-arches": ["x86_64"],
+          "dest": "rust-installer"
+        },
+        {
+          "type": "archive",
+          "url": "https://static.rust-lang.org/dist/2026-11-27/rust-1.100.1-aarch64-unknown-linux-gnu.tar.xz",
+          "sha256": "480fe52727ce7372f0b2597c24e462bb3f25d1dc534a05c3e003cf7254e69153",
+          "only-arches": ["aarch64"],
+          "dest": "rust-installer"
         },
         {
           "type": "dir",
