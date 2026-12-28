@@ -4371,15 +4371,20 @@ fn reduce_motion_menu_supports_pointer_keyboard_and_saved_preferences(cx: &mut T
     })
     .unwrap();
     cx.run_until_parked();
-    let previous_focus = cx
-        .update_window(handle, |_, window, cx| {
-            reveal_appearance("reduce-motion", window, cx);
-            assert_eq!(window.find("reduce-motion").label(), Some("Reduce motion: System"));
-            let focus = window.focused(cx);
-            window.click("reduce-motion", cx);
-            focus
-        })
-        .unwrap();
+    cx.update_window(handle, |_, window, cx| {
+        reveal_appearance("reduce-motion", window, cx);
+        assert_eq!(window.find("reduce-motion").label(), Some("Reduce motion: System"));
+        let tab_limit = gpui_kit::component::ThemeRegistry::global(cx).sorted_themes().len() + 16;
+        for _ in 0..tab_limit {
+            window.press("tab", cx);
+            if window.find("reduce-motion").focused() == Some(true) {
+                break;
+            }
+        }
+        assert_eq!(window.find("reduce-motion").focused(), Some(true));
+        window.press("enter", cx);
+    })
+    .unwrap();
     cx.run_until_parked();
     cx.update_window(handle, |_, window, cx| {
         window.render_frame(cx);
@@ -4394,7 +4399,7 @@ fn reduce_motion_menu_supports_pointer_keyboard_and_saved_preferences(cx: &mut T
     cx.update_window(handle, |_, window, cx| {
         window.render_frame(cx);
         assert!(window.try_find("popup-menu").is_none());
-        assert_eq!(window.focused(cx), previous_focus);
+        assert_eq!(window.find("reduce-motion").focused(), Some(true));
     })
     .unwrap();
     for (index, setting, saved) in [
@@ -8167,7 +8172,7 @@ fn topic_deletion_dialog_escape_cancels_and_restores_focus(cx: &mut TestAppConte
 }
 
 #[gpui_kit::test]
-fn topic_deletion_dialog_enter_confirms_only_once(cx: &mut TestAppContext) {
+fn topic_deletion_dialog_enter_on_delete_confirms_only_once(cx: &mut TestAppContext) {
     let (handle, view) = open(cx, false, 760., 540.);
     let sends = std::rc::Rc::new(std::cell::Cell::new(0));
     cx.update_window(handle, |_, window, cx| {
@@ -8180,6 +8185,14 @@ fn topic_deletion_dialog_enter_confirms_only_once(cx: &mut TestAppContext) {
             });
         });
         window.render_frame(cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    cx.update_window(handle, |_, window, cx| {
+        window.render_frame(cx);
+        assert_eq!(window.within("dialog").find("cancel").focused(), Some(true));
+        window.press("tab", cx);
+        assert_eq!(window.within("dialog").find("ok").focused(), Some(true));
         window.press("enter", cx);
     })
     .unwrap();

@@ -16,7 +16,7 @@ anyhow = "1"
 anstyle-parse = "1"
 bytes = "1"
 directories = "6"
-gpui-kit = { version = "1.0", default-features = false, features = ["tree-sitter", "gpui-fast", "assets", "x11", "component"] }
+gpui-kit = { version = "1.2", default-features = false, features = ["tree-sitter", "gpui-fast", "assets", "x11", "component"] }
 image = { version = "0.25", default-features = false, features = ["png"] }
 infer = { version = "0.22", default-features = false }
 jiff = "1.1"
