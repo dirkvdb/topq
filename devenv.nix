@@ -64,6 +64,7 @@
       pkgs.libxkbcommon
       pkgs.xorg.libxcb
       pkgs.vulkan-loader
+      pkgs.libglvnd # EGL for hardware rendering when Vulkan is unavailable.
     ];
   };
 }

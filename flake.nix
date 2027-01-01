@@ -31,6 +31,7 @@
         };
         linuxRuntimeDeps = with pkgs; [
           fontconfig
+          libglvnd # EGL for hardware rendering when Vulkan is unavailable.
           libxcb
           libxkbcommon
           wayland
